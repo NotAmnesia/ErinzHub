@@ -1,6 +1,6 @@
 --[[
-    ErinzHub
-    Soft Sakura UI • Mobile friendly • Universal features
+    ErinzHub • Ro-Cam
+    ESP (through walls) + Silent Aim + Aimbot
 ]]
 
 local Sakura = loadstring(game:HttpGet("https://raw.githubusercontent.com/NotAmnesia/ErinzHub/main/Sakura.lua"))()
@@ -8,117 +8,29 @@ local Sakura = loadstring(game:HttpGet("https://raw.githubusercontent.com/NotAmn
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
-local TeleportService = game:GetService("TeleportService")
-local Lighting = game:GetService("Lighting")
 local CoreGui = game:GetService("CoreGui")
 local LocalPlayer = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+local Mouse = LocalPlayer:GetMouse()
 
-getgenv().Erinz = getgenv().Erinz or {
-    Speed = 16,
-    Jump = 50,
-    InfJump = false,
-    Noclip = false,
-    Fly = false,
-    ESP = false
+getgenv().RoCam = getgenv().RoCam or {
+    ESP = false,
+    Aimbot = false,
+    SilentAim = false,
+    TeamCheck = true,
+    FOV = 120,
+    Smoothness = 0.15,
+    TargetPart = "Head",
+    ShowFOV = true
 }
 
-local function Notify(title, content, duration)
-    Sakura:Notify({ Title = title, Content = content, Duration = duration or 3 })
+local function Notify(title, content)
+    Sakura:Notify({ Title = title, Content = content, Duration = 2.8 })
 end
 
-local function setWalkSpeed(val)
-    getgenv().Erinz.Speed = val
-    local char = LocalPlayer.Character
-    if char and char:FindFirstChild("Humanoid") then
-        char.Humanoid.WalkSpeed = val
-    end
-end
-
-local function setJumpPower(val)
-    getgenv().Erinz.Jump = val
-    local char = LocalPlayer.Character
-    if char and char:FindFirstChild("Humanoid") then
-        char.Humanoid.JumpPower = val
-    end
-end
-
-LocalPlayer.CharacterAdded:Connect(function(char)
-    task.wait(0.5)
-    local hum = char:WaitForChild("Humanoid", 5)
-    if hum then
-        hum.WalkSpeed = getgenv().Erinz.Speed
-        hum.JumpPower = getgenv().Erinz.Jump
-    end
-end)
-
-UserInputService.JumpRequest:Connect(function()
-    if getgenv().Erinz.InfJump then
-        local hum = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Humanoid")
-        if hum then
-            hum:ChangeState(Enum.HumanoidStateType.Jumping)
-        end
-    end
-end)
-
-RunService.Stepped:Connect(function()
-    if getgenv().Erinz.Noclip and LocalPlayer.Character then
-        for _, part in pairs(LocalPlayer.Character:GetDescendants()) do
-            if part:IsA("BasePart") then
-                part.CanCollide = false
-            end
-        end
-    end
-end)
-
-local flyBV, flyBG, flyConn
-local function toggleFly(state)
-    getgenv().Erinz.Fly = state
-    local char = LocalPlayer.Character
-    if not char then return end
-    local hrp = char:FindFirstChild("HumanoidRootPart")
-    local hum = char:FindFirstChild("Humanoid")
-    if not hrp or not hum then return end
-
-    if state then
-        flyBV = Instance.new("BodyVelocity")
-        flyBV.MaxForce = Vector3.new(9e9, 9e9, 9e9)
-        flyBV.Velocity = Vector3.zero
-        flyBV.Parent = hrp
-
-        flyBG = Instance.new("BodyGyro")
-        flyBG.MaxTorque = Vector3.new(9e9, 9e9, 9e9)
-        flyBG.P = 9e4
-        flyBG.Parent = hrp
-
-        hum.PlatformStand = true
-
-        flyConn = RunService.RenderStepped:Connect(function()
-            if not getgenv().Erinz.Fly then
-                if flyConn then flyConn:Disconnect() end
-                return
-            end
-            local cam = workspace.CurrentCamera
-            local dir = Vector3.zero
-            if UserInputService:IsKeyDown(Enum.KeyCode.W) then dir = dir + cam.CFrame.LookVector end
-            if UserInputService:IsKeyDown(Enum.KeyCode.S) then dir = dir - cam.CFrame.LookVector end
-            if UserInputService:IsKeyDown(Enum.KeyCode.A) then dir = dir - cam.CFrame.RightVector end
-            if UserInputService:IsKeyDown(Enum.KeyCode.D) then dir = dir + cam.CFrame.RightVector end
-            if UserInputService:IsKeyDown(Enum.KeyCode.Space) then dir = dir + Vector3.new(0, 1, 0) end
-            if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then dir = dir - Vector3.new(0, 1, 0) end
-
-            flyBV.Velocity = dir.Magnitude > 0 and dir.Unit * 55 or Vector3.zero
-            flyBG.CFrame = cam.CFrame
-        end)
-    else
-        if flyConn then flyConn:Disconnect() end
-        if flyBV then flyBV:Destroy() end
-        if flyBG then flyBG:Destroy() end
-        if hum then hum.PlatformStand = false end
-    end
-end
-
+-- ==================== ESP (Through Walls) ====================
 local ESPFolder = Instance.new("Folder")
-ESPFolder.Name = "ErinzESP"
+ESPFolder.Name = "RoCamESP"
 ESPFolder.Parent = CoreGui
 
 local function clearESP()
@@ -129,14 +41,26 @@ local function createESP(player)
     if player == LocalPlayer then return end
     local char = player.Character
     if not char then return end
+
+    local hum = char:FindFirstChildOfClass("Humanoid")
     local hrp = char:FindFirstChild("HumanoidRootPart")
-    if not hrp then return end
+    if not hum or not hrp or hum.Health <= 0 then return end
+
+    local highlight = Instance.new("Highlight")
+    highlight.Name = player.Name
+    highlight.Adornee = char
+    highlight.FillColor = Color3.fromRGB(255, 80, 120)
+    highlight.OutlineColor = Color3.fromRGB(255, 180, 200)
+    highlight.FillTransparency = 0.55
+    highlight.OutlineTransparency = 0
+    highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+    highlight.Parent = ESPFolder
 
     local bill = Instance.new("BillboardGui")
-    bill.Name = player.Name
+    bill.Name = player.Name .. "_Tag"
     bill.Adornee = hrp
-    bill.Size = UDim2.new(0, 100, 0, 28)
-    bill.StudsOffset = Vector3.new(0, 2.6, 0)
+    bill.Size = UDim2.new(0, 120, 0, 30)
+    bill.StudsOffset = Vector3.new(0, 3.2, 0)
     bill.AlwaysOnTop = true
     bill.Parent = ESPFolder
 
@@ -144,181 +68,251 @@ local function createESP(player)
     label.Size = UDim2.new(1, 0, 1, 0)
     label.BackgroundTransparency = 1
     label.Text = player.Name
-    label.TextColor3 = Color3.fromRGB(255, 145, 175)
-    label.TextStrokeTransparency = 0.5
+    label.TextColor3 = Color3.fromRGB(255, 160, 190)
+    label.TextStrokeTransparency = 0.4
     label.Font = Enum.Font.GothamBold
     label.TextSize = 13
     label.Parent = bill
 end
 
-local function toggleESP(state)
-    getgenv().Erinz.ESP = state
+local function refreshESP()
     clearESP()
-    if state then
-        for _, plr in pairs(Players:GetPlayers()) do
-            createESP(plr)
-            plr.CharacterAdded:Connect(function()
-                task.wait(1)
-                if getgenv().Erinz.ESP then
-                    createESP(plr)
-                end
-            end)
+    if not getgenv().RoCam.ESP then return end
+
+    for _, player in pairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer then
+            if getgenv().RoCam.TeamCheck and player.Team and LocalPlayer.Team and player.Team == LocalPlayer.Team then
+                continue
+            end
+            createESP(player)
         end
     end
 end
 
-Players.PlayerAdded:Connect(function(plr)
-    plr.CharacterAdded:Connect(function()
+local function toggleESP(state)
+    getgenv().RoCam.ESP = state
+    if state then
+        refreshESP()
+        Notify("ESP", "Through-wall ESP enabled")
+    else
+        clearESP()
+        Notify("ESP", "ESP disabled")
+    end
+end
+
+Players.PlayerAdded:Connect(function(player)
+    player.CharacterAdded:Connect(function()
         task.wait(1)
-        if getgenv().Erinz.ESP then
-            createESP(plr)
+        if getgenv().RoCam.ESP then
+            refreshESP()
         end
     end)
 end)
 
-local Window = Sakura:CreateWindow({
-    Name = "ErinzHub"
-})
-
-local Home = Window:CreateTab("Home")
-Home:CreateSection("Welcome")
-Home:CreateLabel("ErinzHub • Mobile friendly")
-Home:CreateLabel("Tap the buttons freely 🌸")
-
-Home:CreateSection("Quick")
-Home:CreateButton({
-    Name = "Rejoin Server",
-    Callback = function()
-        TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, LocalPlayer)
-    end
-})
-Home:CreateButton({
-    Name = "Test Notification",
-    Callback = function()
-        Notify("ErinzHub", "Everything is working!", 3)
-    end
-})
-
-local PlayerTab = Window:CreateTab("Player")
-PlayerTab:CreateSection("Movement")
-
-PlayerTab:CreateSlider({
-    Name = "WalkSpeed",
-    Min = 16,
-    Max = 200,
-    CurrentValue = 16,
-    Callback = setWalkSpeed
-})
-
-PlayerTab:CreateSlider({
-    Name = "JumpPower",
-    Min = 50,
-    Max = 200,
-    CurrentValue = 50,
-    Callback = setJumpPower
-})
-
-PlayerTab:CreateToggle({
-    Name = "Infinite Jump",
-    CurrentValue = false,
-    Callback = function(v)
-        getgenv().Erinz.InfJump = v
-        Notify("Player", v and "Infinite Jump on" or "Infinite Jump off")
-    end
-})
-
-PlayerTab:CreateToggle({
-    Name = "Noclip",
-    CurrentValue = false,
-    Callback = function(v)
-        getgenv().Erinz.Noclip = v
-        Notify("Player", v and "Noclip on" or "Noclip off")
-    end
-})
-
-PlayerTab:CreateToggle({
-    Name = "Fly",
-    CurrentValue = false,
-    Callback = function(v)
-        toggleFly(v)
-        Notify("Player", v and "Fly on (WASD / Space)" or "Fly off")
-    end
-})
-
-PlayerTab:CreateSection("Character")
-PlayerTab:CreateButton({
-    Name = "Reset Character",
-    Callback = function()
-        if LocalPlayer.Character then
-            LocalPlayer.Character:BreakJoints()
+RunService.Heartbeat:Connect(function()
+    if getgenv().RoCam.ESP then
+        for _, obj in pairs(ESPFolder:GetChildren()) do
+            local name = obj.Name:gsub("_Tag", "")
+            local plr = Players:FindFirstChild(name)
+            if not plr or not plr.Character or not plr.Character:FindFirstChildOfClass("Humanoid") or plr.Character.Humanoid.Health <= 0 then
+                obj:Destroy()
+            end
         end
     end
+end)
+
+-- ==================== Aimbot + Silent Aim ====================
+
+local FOVCircle = Drawing and Drawing.new("Circle") or nil
+if FOVCircle then
+    FOVCircle.Thickness = 1
+    FOVCircle.NumSides = 64
+    FOVCircle.Radius = getgenv().RoCam.FOV
+    FOVCircle.Filled = false
+    FOVCircle.Color = Color3.fromRGB(255, 145, 175)
+    FOVCircle.Transparency = 0.7
+    FOVCircle.Visible = false
+end
+
+local function getClosestPlayer()
+    local closest = nil
+    local shortest = getgenv().RoCam.FOV
+    local mousePos = UserInputService:GetMouseLocation()
+
+    for _, player in pairs(Players:GetPlayers()) do
+        if player == LocalPlayer then continue end
+        if getgenv().RoCam.TeamCheck and player.Team and LocalPlayer.Team and player.Team == LocalPlayer.Team then
+            continue
+        end
+
+        local char = player.Character
+        if not char then continue end
+        local hum = char:FindFirstChildOfClass("Humanoid")
+        local part = char:FindFirstChild(getgenv().RoCam.TargetPart) or char:FindFirstChild("HumanoidRootPart")
+        if not hum or not part or hum.Health <= 0 then continue end
+
+        local screenPos, onScreen = Camera:WorldToViewportPoint(part.Position)
+        if not onScreen then continue end
+
+        local distance = (Vector2.new(screenPos.X, screenPos.Y) - mousePos).Magnitude
+        if distance < shortest then
+            shortest = distance
+            closest = part
+        end
+    end
+
+    return closest
+end
+
+local aiming = false
+UserInputService.InputBegan:Connect(function(input, gpe)
+    if gpe then return end
+    if input.UserInputType == Enum.UserInputType.MouseButton2 or input.KeyCode == Enum.KeyCode.E then
+        aiming = true
+    end
+end)
+
+UserInputService.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton2 or input.KeyCode == Enum.KeyCode.E then
+        aiming = false
+    end
+end)
+
+RunService.RenderStepped:Connect(function()
+    if FOVCircle then
+        FOVCircle.Visible = getgenv().RoCam.ShowFOV and (getgenv().RoCam.Aimbot or getgenv().RoCam.SilentAim)
+        FOVCircle.Position = UserInputService:GetMouseLocation()
+        FOVCircle.Radius = getgenv().RoCam.FOV
+    end
+
+    if not getgenv().RoCam.Aimbot or not aiming then return end
+
+    local target = getClosestPlayer()
+    if target and mousemoverel then
+        local targetPos = Camera:WorldToViewportPoint(target.Position)
+        local mousePos = UserInputService:GetMouseLocation()
+        local move = Vector2.new(targetPos.X - mousePos.X, targetPos.Y - mousePos.Y) * (1 - getgenv().RoCam.Smoothness)
+        mousemoverel(move.X, move.Y)
+    end
+end)
+
+-- Silent Aim
+pcall(function()
+    local mt = getrawmetatable(game)
+    local oldIndex = mt.__index
+    setreadonly(mt, false)
+
+    mt.__index = newcclosure(function(self, key)
+        if getgenv().RoCam.SilentAim and key == "Hit" and self == Mouse then
+            local target = getClosestPlayer()
+            if target then
+                return target.CFrame
+            end
+        end
+        return oldIndex(self, key)
+    end)
+
+    setreadonly(mt, true)
+end)
+
+-- ==================== UI ====================
+
+local Window = Sakura:CreateWindow({
+    Name = "Ro-Cam"
 })
 
-local Visuals = Window:CreateTab("Visuals")
-Visuals:CreateSection("ESP")
-Visuals:CreateToggle({
-    Name = "Player ESP",
+local Main = Window:CreateTab("Combat")
+
+Main:CreateSection("ESP")
+Main:CreateToggle({
+    Name = "Through-Wall ESP",
     CurrentValue = false,
     Callback = function(v)
         toggleESP(v)
-        Notify("Visuals", v and "ESP enabled" or "ESP disabled")
     end
 })
 
-Visuals:CreateSection("World")
-Visuals:CreateToggle({
-    Name = "Fullbright",
+Main:CreateToggle({
+    Name = "Team Check",
+    CurrentValue = true,
+    Callback = function(v)
+        getgenv().RoCam.TeamCheck = v
+        if getgenv().RoCam.ESP then refreshESP() end
+        Notify("Settings", v and "Team Check on" or "Team Check off")
+    end
+})
+
+Main:CreateSection("Aimbot")
+Main:CreateToggle({
+    Name = "Aimbot (RMB / E)",
     CurrentValue = false,
     Callback = function(v)
-        if v then
-            Lighting.Brightness = 2
-            Lighting.ClockTime = 14
-            Lighting.FogEnd = 100000
-            Lighting.GlobalShadows = false
-        else
-            Lighting.Brightness = 1
-            Lighting.GlobalShadows = true
-        end
-        Notify("Visuals", v and "Fullbright on" or "Fullbright off")
+        getgenv().RoCam.Aimbot = v
+        Notify("Aimbot", v and "Enabled - hold RMB or E" or "Disabled")
     end
 })
 
-Visuals:CreateButton({
-    Name = "Remove Fog",
+Main:CreateToggle({
+    Name = "Silent Aim",
+    CurrentValue = false,
+    Callback = function(v)
+        getgenv().RoCam.SilentAim = v
+        Notify("Silent Aim", v and "Enabled" or "Disabled")
+    end
+})
+
+Main:CreateToggle({
+    Name = "Show FOV Circle",
+    CurrentValue = true,
+    Callback = function(v)
+        getgenv().RoCam.ShowFOV = v
+    end
+})
+
+Main:CreateSlider({
+    Name = "FOV Size",
+    Min = 40,
+    Max = 300,
+    CurrentValue = 120,
+    Callback = function(v)
+        getgenv().RoCam.FOV = v
+        if FOVCircle then FOVCircle.Radius = v end
+    end
+})
+
+Main:CreateSlider({
+    Name = "Smoothness",
+    Min = 1,
+    Max = 30,
+    CurrentValue = 15,
+    Callback = function(v)
+        getgenv().RoCam.Smoothness = v / 100
+    end
+})
+
+local Settings = Window:CreateTab("Settings")
+
+Settings:CreateSection("Target")
+Settings:CreateButton({
+    Name = "Target: Head",
     Callback = function()
-        Lighting.FogEnd = 100000
-        Notify("Visuals", "Fog removed")
+        getgenv().RoCam.TargetPart = "Head"
+        Notify("Target", "Now aiming at Head")
     end
 })
-
-local Misc = Window:CreateTab("Misc")
-Misc:CreateSection("Utilities")
-Misc:CreateButton({
-    Name = "Copy PlaceId",
+Settings:CreateButton({
+    Name = "Target: Torso",
     Callback = function()
-        if setclipboard then
-            setclipboard(tostring(game.PlaceId))
-            Notify("Misc", "PlaceId copied")
-        else
-            Notify("Misc", "Clipboard not available")
-        end
+        getgenv().RoCam.TargetPart = "HumanoidRootPart"
+        Notify("Target", "Now aiming at Torso")
     end
 })
 
-Misc:CreateButton({
-    Name = "FPS Boost",
-    Callback = function()
-        pcall(function()
-            settings().Rendering.QualityLevel = 1
-        end)
-        Notify("Misc", "FPS boost applied")
-    end
-})
+Settings:CreateSection("Info")
+Settings:CreateLabel("ESP = Highlight (true through walls)")
+Settings:CreateLabel("Aimbot → Hold Right Mouse or E")
+Settings:CreateLabel("Silent Aim redirects shots")
+Settings:CreateLabel("Made for Ro-Cam 🌸")
 
-Misc:CreateSection("Info")
-Misc:CreateLabel("UI: Sakura (Mobile optimized)")
-Misc:CreateLabel("Made with care 🌸")
-
-Notify("ErinzHub Loaded", "Mobile friendly version ready", 3.5)
-print("[ErinzHub] Mobile-friendly version loaded")
+Notify("Ro-Cam Loaded", "ESP + Aimbot + Silent Aim ready")
+print("[ErinzHub] Ro-Cam combat script loaded")
