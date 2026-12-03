@@ -1,3 +1,0 @@
-# ErinzHub
-
-Repository cleared.
