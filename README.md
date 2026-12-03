@@ -1,38 +1,27 @@
-# ErinzHub 🌸
+# ErinzHub • Ro-Cam 🌸
 
-**Soft • Animated • Mobile friendly**
-
-Custom Sakura UI with floating petals. Works on both PC and mobile.
+**Through-wall ESP + Aimbot + Silent Aim**
 
 ---
 
-## 🚀 Loadstring
+## Loadstring
 
 ```lua
 loadstring(game:HttpGet("https://raw.githubusercontent.com/NotAmnesia/ErinzHub/main/ErinzHub.lua"))()
 ```
 
-> Repo is private — make it public if you want the loadstring to work for others.
-
 ---
 
 ## Features
 
-- WalkSpeed / JumpPower
-- Infinite Jump
-- Noclip
-- Fly
-- Player ESP
-- Fullbright
-- Rejoin / FPS Boost
-
-**Mobile improvements**
-- Larger buttons & toggles
-- Adaptive window size
-- Better touch support on sliders
-- Bigger hit areas
+- **Through-Wall ESP** (Highlight based)
+- **Aimbot** (Hold Right Mouse or E)
+- **Silent Aim**
+- Team Check
+- FOV Circle + adjustable FOV
+- Smoothness control
+- Target Head / Torso
 
 ---
 
-**ErinzHub × Sakura**  
-Made with care 🌸
+Made for Ro-Cam
